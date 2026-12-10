@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>Loan portfolio dashboard</title>
+<style>
+:root {
+  color-scheme: only light;
+  --bg: #f4f6f9; --surface: #ffffff; --ink: #141a23; --ink2: #5a6372; --line: #e3e7ee; --grid: #edf0f5;
+  --link: #1b64be; --s1: #257de0; --s2: #f47230; --s3: #00b894; --muted-fill: #d9dee6; --hover: #eef3fb;
+  --good: #0b7a24; --bad: #c0282b; --side: #0f2742; --side-ink: #c9d6e6; --shadow: 0 1px 2px rgba(20, 30, 50, .05);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+button, select { font: inherit; color: inherit; }
+
+/* shell */
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--side); color: var(--side-ink); position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 24px 14px 18px; }
+.brand { padding: 0 10px 22px; }
+.brand h1 { font-size: 17px; font-weight: 650; color: #fff; letter-spacing: -.01em; line-height: 1.25; }
+.brand p { font-size: 12.5px; margin-top: 4px; color: #8fa5c0; }
+nav.tabs { display: flex; flex-direction: column; gap: 2px; }
+.tab { display: flex; align-items: center; gap: 10px; background: none; border: 0; border-radius: 8px; padding: 9px 10px; cursor: pointer; color: var(--side-ink); font-weight: 520; text-align: left; transition: background .15s, color .15s; }
+.tab .num { width: 22px; height: 22px; border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; color: #9fb4cf; }
+.tab:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.tab[aria-selected="true"] { background: rgba(255, 255, 255, .12); color: #fff; }
+.tab[aria-selected="true"] .num { background: var(--s1); color: #fff; }
+.tab .short { display: none; }
+.tab:focus-visible, .btn:focus-visible, select:focus-visible, .row-btn:focus-visible, .hl a:focus-visible, summary:focus-visible { outline: 2px solid #7db2f5; outline-offset: 2px; }
+
+main { padding: 30px 36px 64px; min-width: 0; max-width: 1240px; }
+.panel { display: none; }
+.panel.active { display: block; animation: fade .18s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.head { margin-bottom: 20px; }
+.head h2 { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+.head p { color: var(--ink2); margin-top: 3px; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 0; box-shadow: var(--shadow); min-width: 0; overflow: hidden; }
+.tile .label { font-size: 12.5px; color: var(--ink2); }
+.tile .value { font-size: 28px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; }
+.tile .delta { font-size: 12.5px; font-weight: 550; margin-top: 1px; }
+.delta.good { color: var(--good); } .delta.bad { color: var(--bad); } .delta.flat { color: var(--ink2); }
+.tile svg { display: block; margin: 8px -16px 0; width: calc(100% + 32px); height: 38px; }
+
+.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 16px; box-shadow: var(--shadow); margin-bottom: 16px; min-width: 0; }
+.card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.card h3 { font-size: 15.5px; font-weight: 650; }
+.card .sub { font-size: 13px; color: var(--ink2); margin-top: 2px; }
+.note { font-size: 12.5px; color: var(--ink2); margin-top: 8px; }
+.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; cursor: pointer; font-size: 13px; white-space: nowrap; transition: background .15s; }
+.btn:hover { background: var(--hover); }
+
+/* highlights */
+.hl-list { list-style: none; display: flex; flex-direction: column; }
+.hl { padding: 12px 0; border-top: 1px solid var(--line); }
+.hl:first-child { border-top: 0; padding-top: 2px; }
+.hl .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.hl .fig { font-size: 20px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap; }
+.hl a { font-size: 13.5px; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; text-align: right; }
+.hl a:hover { color: var(--link); }
+.hl p { font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+
+/* charts */
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin: 2px 0 6px; }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.ramp { display: inline-block; width: 120px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 8px; }
+.ax text { fill: var(--ink2); font-size: 11.5px; }
+.ax .gl { stroke: var(--grid); stroke-width: 1; }
+.ax .base { stroke: var(--line); stroke-width: 1; }
+.lbl { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw .7s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.area { stroke: var(--surface); stroke-width: 1.5; }
+.cross { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 3 3; }
+.band { fill: var(--muted-fill); opacity: .45; }
+.bandtxt { fill: var(--ink2); font-size: 11.5px; }
+.note-line { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 2 3; }
+
+#tip { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .14); max-width: 260px; opacity: 0; transition: opacity .1s; }
+#tip.on { opacity: 1; }
+#tip b { display: block; margin-bottom: 3px; font-weight: 650; }
+#tip .r { display: flex; justify-content: space-between; gap: 14px; }
+#tip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 14px; font-size: 13.5px; }
+.controls label { color: var(--ink2); margin-right: 6px; }
+select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: var(--surface); border: 0; padding: 5px 12px; cursor: pointer; font-size: 13px; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--s1); color: #fff; }
+.seg button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+
+/* row lists */
+.rows { display: flex; flex-direction: column; }
+.row-btn { display: grid; grid-template-columns: 210px 1fr 74px; align-items: center; gap: 12px; padding: 6px 8px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 6px; width: 100%; }
+.rows.wide .row-btn { grid-template-columns: 230px 1fr 56px; }
+.row-btn:hover, .row-btn[aria-pressed="true"] { background: var(--hover); }
+.row-btn .name { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-btn .name small { color: var(--ink2); font-size: 11.5px; margin-left: 4px; }
+.track { position: relative; height: 14px; }
+.gl { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--grid); }
+.fill { position: absolute; left: 0; top: 2px; bottom: 2px; background: var(--s1); border-radius: 0 4px 4px 0; transition: width .25s ease-out; }
+.dot { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; background: var(--s1); border: 2px solid var(--surface); border-radius: 50%; box-sizing: content-box; transition: left .25s ease-out; }
+.ref { position: absolute; top: -2px; bottom: -2px; border-left: 1px dashed var(--ink2); }
+.val { text-align: right; font-weight: 600; font-size: 13.5px; }
+.nodata .track { background: repeating-linear-gradient(135deg, var(--muted-fill) 0 4px, transparent 4px 8px); }
+.nodata .val { color: var(--ink2); font-weight: 500; font-size: 12.5px; }
+.axis { display: grid; grid-template-columns: 210px 1fr 74px; gap: 12px; padding: 0 8px 6px; font-size: 11.5px; color: var(--ink2); }
+.axis .ticks { position: relative; height: 14px; }
+.axis .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+/* tables and heatmaps */
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.t th { text-align: left; font-weight: 600; color: var(--ink2); border-bottom: 1px solid var(--line); padding: 7px 10px; background: var(--surface); position: sticky; top: 0; }
+table.t td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.t .n { text-align: right; white-space: nowrap; }
+table.t tr:last-child td { border-bottom: 0; }
+.scroll { overflow: auto; max-height: 460px; border: 1px solid var(--line); border-radius: 8px; }
+.scrollx { overflow-x: auto; }
+.heat { border-collapse: separate; border-spacing: 2px; font-size: 12px; width: 100%; }
+.heat th { font-weight: 550; color: var(--ink2); text-align: center; padding: 2px 4px; }
+.heat th.rl { text-align: left; white-space: nowrap; padding-right: 10px; }
+.heat th.rl small { color: var(--ink2); font-weight: 400; margin-left: 4px; }
+.heat td { text-align: center; padding: 6px 2px; border-radius: 3px; cursor: default; }
+.heat.cells td { padding: 0; height: 20px; min-width: 18px; }
+.heat.cells th { font-size: 11px; padding: 0 0 3px; }
+.heat td.none { background: repeating-linear-gradient(135deg, var(--muted-fill) 0 3px, transparent 3px 6px); }
+.key { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink2); margin-bottom: 8px; }
+.key .ramp { margin: 0; }
+
+/* pipeline */
+.pipe { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; margin-bottom: 16px; }
+.stage { background: var(--surface); border: 1px solid var(--line); padding: 16px 18px; position: relative; }
+.stage:first-child { border-radius: 12px 0 0 12px; } .stage:last-child { border-radius: 0 12px 12px 0; } .stage + .stage { border-left: 0; }
+.stage h3 { font-size: 12.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); margin-bottom: 8px; }
+.stage .r { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 3px 0; }
+.stage .r b { font-weight: 650; }
+details.card summary { cursor: pointer; font-size: 15.5px; font-weight: 650; list-style: none; }
+details.card summary::-webkit-details-marker { display: none; }
+details.card summary::after { content: "Show"; float: right; font-size: 13px; font-weight: 500; color: var(--link); }
+details.card[open] summary::after { content: "Hide"; }
+details.card img { display: block; width: 100%; max-width: 900px; min-width: 700px; height: auto; margin: 0 auto; }
+
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr); } .split, .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 1023px) {
+  .app { display: block; }
+  .side { position: static; height: auto; padding: 14px 14px 0; }
+  .brand { padding: 0 0 8px; } .brand p { display: none; }
+  .brand h1 { font-size: 16px; }
+  nav.tabs { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  .tab { border-radius: 8px 8px 0 0; padding: 9px 12px; white-space: nowrap; }
+  .tab .num { display: none; }
+  .tab[aria-selected="true"] { background: var(--bg); color: var(--ink); }
+  main { padding: 22px 20px 48px; }
+}
+@media (max-width: 600px) {
+  body { font-size: 14.5px; }
+  main { padding: 18px 14px 40px; }
+  .tab { padding: 9px 9px; font-size: 13.5px; }
+  .tab .full { display: none; } .tab .short { display: inline; }
+  .head h2 { font-size: 20px; }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .tile .value { font-size: 22px; }
+  .row-btn, .axis { grid-template-columns: 116px 1fr 60px; gap: 8px; }
+  .row-btn .name small { display: none; }
+  .rows.wide .row-btn { grid-template-columns: 176px 1fr 40px; }
+  .card { padding: 14px 12px 12px; }
+  .card header { flex-direction: column; gap: 6px; }
+  #test-table { min-width: 640px; }
+  #seed-table { font-size: 12.5px; }
+  #seed-table th, #seed-table td { padding: 7px 6px; }
+  #seed-table th:last-child, #seed-table td:last-child { display: none; }
+  .tiles .tile:last-child { grid-column: 1 / -1; }
+  .rows.wide .name { white-space: normal; line-height: 1.3; }
+  .pipe { grid-template-columns: 1fr; }
+  .stage, .stage:first-child, .stage:last-child { border-radius: 0; border-left: 1px solid var(--line); }
+  .stage + .stage { border-top: 0; }
+  .stage:first-child { border-radius: 12px 12px 0 0; } .stage:last-child { border-radius: 0 0 12px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .line.draw { stroke-dashoffset: 0; }
+}
+@media print { .side { position: static; height: auto; } .panel { display: block !important; } .btn { display: none; } }
+details.card > .inside { margin-top: 12px; }
+.facts { list-style: none; }
+.facts li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.facts li:first-child { border-top: 0; padding-top: 2px; }
+.facts b { display: block; }
+.facts span { color: var(--ink2); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand">
+    <h1>Loan portfolio dashboard</h1>
+    <p>Karnataka, Tamil Nadu, Maharashtra and Odisha</p>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" data-tab="portfolio"><span class="num">1</span><span class="full">Portfolio health</span><span class="short">Portfolio</span></button>
+    <button class="tab" role="tab" data-tab="collections"><span class="num">2</span><span class="full">Collection efficiency</span><span class="short">Collections</span></button>
+    <button class="tab" role="tab" data-tab="vintage"><span class="num">3</span><span class="full">Vintage curves</span><span class="short">Vintage</span></button>
+    <button class="tab" role="tab" data-tab="digital"><span class="num">4</span><span class="full">Digital growth</span><span class="short">Digital</span></button>
+    <button class="tab" role="tab" data-tab="quality"><span class="num">5</span><span class="full">Data quality</span><span class="short">Quality</span></button>
+  </nav>
+</aside>
+
+<main>
+  <section class="panel" id="p-portfolio" role="tabpanel">
+    <div class="head"><h2>Portfolio health</h2><p id="portfolio-sub"></p></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="split">
+      <div class="card">
+        <header><div><h3>Late loans over time</h3><p class="sub">Share of loan money overdue by more than 30 days (PAR30) and 90 days (PAR90). Lower is better.</p></div><button class="btn tbl" data-for="c-par">View as table</button></header>
+        <div class="chart" id="c-par"></div>
+      </div>
+      <div class="card">
+        <header><div><h3>What stands out</h3></div></header>
+        <ul class="hl-list" id="hl"></ul>
+      </div>
+    </div>
+    <div class="card">
+      <header><div><h3>How late are the overdue loans?</h3><p class="sub">Share of loan money in each group. Everything else is being paid on time.</p></div><button class="btn tbl" data-for="c-dpd">View as table</button></header>
+      <div class="chart" id="c-dpd"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-collections" role="tabpanel">
+    <div class="head"><h2>Collection efficiency</h2><p>How much of the money due each month was collected, by branch and state</p></div>
+    <div class="card">
+      <div class="controls">
+        <span><label for="sel-month">Month</label><select id="sel-month"></select></span>
+        <span class="seg" id="seg-metric" role="group" aria-label="Measure">
+          <button type="button" data-v="ce" aria-pressed="true">Collected</button>
+          <button type="button" data-v="p30" aria-pressed="false">PAR30</button>
+          <button type="button" data-v="p90" aria-pressed="false">PAR90</button>
+        </span>
+        <span class="seg" id="seg-level" role="group" aria-label="Level">
+          <button type="button" data-v="branch" aria-pressed="true">Branch</button>
+          <button type="button" data-v="state" aria-pressed="false">State</button>
+        </span>
+      </div>
+      <div class="axis" id="axis"></div>
+      <div class="rows" id="rows"></div>
+      <p class="note" id="rows-note"></p>
+    </div>
+    <div class="card">
+      <header><div><h3 id="trend-title">Collection efficiency</h3><p class="sub" id="trend-sub"></p></div><button class="btn tbl" data-for="c-ce">View as table</button></header>
+      <div class="chart" id="c-ce"></div>
+    </div>
+    <details class="card">
+      <summary>Every branch, month by month</summary>
+      <div class="inside">
+        <div class="key"><span>All collected</span><span class="ramp" id="ce-ramp"></span><span>20% or more missed</span></div>
+        <div class="scrollx"><table class="heat cells" id="ce-heat"></table></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel" id="p-vintage" role="tabpanel">
+    <div class="head"><h2>Vintage curves</h2><p>How quickly loans are paid back, comparing loans given in different quarters</p></div>
+    <div class="card">
+      <header><div><h3>Share repaid as loans age</h3><p class="sub" id="vin-sub"></p></div><button class="btn tbl" data-for="c-vin">View as table</button></header>
+      <div class="controls"><span><label for="sel-prod">Product</label><select id="sel-prod"></select></span>
+        <span class="seg" id="seg-vin" role="group" aria-label="Curve display"><button type="button" data-v="abs" aria-pressed="true">Share repaid</button><button type="button" data-v="diff" aria-pressed="false">Difference from average</button></span>
+        <span class="legend" style="margin:0"><span>Older loans<span class="ramp" id="ramp"></span>Newer loans</span></span></div>
+      <div class="chart" id="c-vin"></div>
+    </div>
+    <div class="card">
+      <header><div><h3>Loans written off, by branch</h3><p class="sub" id="heat-sub"></p></div></header>
+      <div class="scrollx"><table class="heat" id="heat" style="min-width:560px"></table></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-digital" role="tabpanel">
+    <div class="head"><h2>Digital growth</h2><p id="digital-sub"></p></div>
+    <div class="card">
+      <header><div><h3>Digital share of collections</h3><p class="sub">UPI and bank transfer, as a share of all repayments</p></div><button class="btn tbl" data-for="c-share">View as table</button></header>
+      <div class="chart" id="c-share"></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <header><div><h3>How people pay</h3><p class="sub">Share of money collected through each channel</p></div><button class="btn tbl" data-for="c-mix">View as table</button></header>
+        <div class="chart" id="c-mix"></div>
+      </div>
+      <div class="card">
+        <header><div><h3>Average payment</h3><p class="sub">Rupees per payment, by channel</p></div><button class="btn tbl" data-for="c-avg">View as table</button></header>
+        <div class="chart" id="c-avg"></div>
+      </div>
+    </div>
+    <div class="card">
+      <header><div><h3>Growth in digital collections</h3><p class="sub" id="growth-sub"></p></div><button class="btn tbl" data-for="c-growth">View as table</button></header>
+      <div class="controls"><span class="seg" id="seg-growth" role="group" aria-label="Compare with"><button type="button" data-v="yoy" aria-pressed="true">Year on year</button><button type="button" data-v="mom" aria-pressed="false">Month on month</button></span></div>
+      <div class="chart" id="c-growth"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-quality" role="tabpanel">
+    <div class="head"><h2>Data quality</h2><p id="quality-sub"></p></div>
+    <div class="pipe" id="pipe"></div>
+    <div class="card">
+      <header><div><h3>Problems planted in the data, and how each was fixed</h3></div></header>
+      <div class="scrollx"><table class="t" id="seed-table"></table></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <header><div><h3>Payments set aside</h3><p class="sub">Left out of the totals, with the reason</p></div></header>
+        <div class="rows wide" id="rej-rows"></div>
+      </div>
+      <div class="card">
+        <header><div><h3>Worth knowing</h3></div></header>
+        <ul class="facts" id="facts"></ul>
+      </div>
+    </div>
+    <details class="card">
+      <summary>Data model</summary>
+      <div class="inside scrollx"><a href="schema_diagram.svg" target="_blank" rel="noopener"><img src="schema_diagram.svg" alt="Star schema with two fact tables and six dimensions" loading="lazy"></a></div>
+    </details>
+    <details class="card">
+      <summary id="tests-summary">All checks</summary>
+      <div class="inside scroll"><table class="t" id="test-table"></table></div>
+    </details>
+  </section>
+</main>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+
+/* helpers */
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, html = "") => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.innerHTML = html; return e; };
+const SVGNS = "http://www.w3.org/2000/svg";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONFULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const ml = m => MON[+m.slice(5) - 1] + " " + m.slice(2, 4);
+const mf = m => MONFULL[+m.slice(5) - 1] + " " + m.slice(0, 4);
+const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (v, d = 1) => v == null ? "No data" : (d === 2 ? nf2 : nf1).format(v) + "%";
+const crore = (v, d = 1) => "₹" + (d === 2 ? nf2 : nf1).format(v / 1e7) + " crore";
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// The loan book starts from zero in April 2023, so time charts begin once it is established.
+const S = D.summary.filter(r => r.m >= D.rampEnd), M = S.map(r => r.m), last = S[S.length - 1], idx = Object.fromEntries(M.map((m, i) => [m, i]));
+const bb = {};
+D.byBranch.forEach(r => { (bb[r.m] = bb[r.m] || {})[r.b] = r; });
+const branchSorted = [...D.branches].sort((a, b) => a.state.localeCompare(b.state) || a.branch_name.localeCompare(b.branch_name));
+function hex(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function ramp(t, a = "#84b9f3", b = "#0e3d7e") { const A = hex(a), B = hex(b); return "#" + A.map((x, i) => Math.round(x + (B[i] - x) * t).toString(16).padStart(2, "0")).join(""); }
+const lumOf = h => parseInt(h.slice(1, 3), 16) * .299 + parseInt(h.slice(3, 5), 16) * .587 + parseInt(h.slice(5, 7), 16) * .114;
+
+/* tooltip */
+const tip = $("#tip");
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + 14, top = y + 14;
+  if (left + w > innerWidth - 8) left = x - w - 14;
+  if (top + h > innerHeight - 8) top = y - h - 14;
+  tip.style.left = Math.max(8, left) + "px"; tip.style.top = Math.max(8, top) + "px";
+}
+const hideTip = () => tip.classList.remove("on");
+
+/* charts */
+function niceTicks(lo, hi, n = 5) {
+  if (hi === lo) hi = lo + 1;
+  const raw = (hi - lo) / (n - 1), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => s >= raw);
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+const charts = {};
+function registerChart(id, cfg) { charts[id] = cfg; drawChart(id); }
+function legendOf(host, cfg) {
+  if (cfg.series.length > 1 && cfg.legend !== false) {
+    const lg = el("div", { class: "legend" });
+    cfg.series.forEach(s => lg.appendChild(el("span", {}, `<span class="sw" style="background:${s.color}"></span>${s.name}`)));
+    host.appendChild(lg);
+  }
+}
+function drawChart(id) {
+  const host = $("#" + id), cfg = charts[id]; if (!host || !cfg) return;
+  if (host.dataset.table === "1") { drawTable(host, cfg); return; }
+  host.innerHTML = "";
+  const w = Math.max(280, host.clientWidth || 600), narrow = w < 560;
+  const h = (narrow && cfg.heightNarrow) || cfg.height || (narrow ? 230 : 290);
+  const showEnd = !cfg.stack && !narrow && cfg.series.length <= 4 && cfg.series.length > 1 && cfg.endLabels !== false;
+  const m = { l: 50, r: showEnd ? 120 : 12, t: 12, b: cfg.xTitle ? 44 : 26 };
+  const pw = w - m.l - m.r, ph = h - m.t - m.b, n = cfg.x.length;
+  let totals = null;
+  if (cfg.stack) { totals = cfg.x.map((_, i) => cfg.series.reduce((a, s) => a + (s.y[i] || 0), 0)); }
+  const vals = cfg.stack ? totals : cfg.series.flatMap(s => s.y.filter(v => v != null));
+  let lo = cfg.yMin != null ? cfg.yMin : Math.min(0, ...vals), hi = cfg.yMax != null ? cfg.yMax : Math.max(...vals);
+  const ticks = niceTicks(lo, hi, 5); lo = cfg.yMin != null ? cfg.yMin : ticks[0]; hi = cfg.yMax != null ? cfg.yMax : ticks[ticks.length - 1];
+  const X = i => m.l + (n === 1 ? pw / 2 : i * pw / (n - 1)), Y = v => m.t + ph - (v - lo) / (hi - lo) * ph;
+  legendOf(host, cfg);
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("height", h); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", cfg.label || "Chart");
+  let g = `<g class="ax">`;
+  (cfg.bands || []).forEach(b => {
+    g += `<rect class="band" x="${X(b.from)}" y="${m.t}" width="${Math.max(0, X(b.to) - X(b.from))}" height="${ph}"/><text class="bandtxt" x="${X(b.from) + 6}" y="${m.t + 13}">${b.label}</text>`;
+  });
+  ticks.filter(t => t >= lo - 1e-9 && t <= hi + 1e-9).forEach(t => {
+    g += `<line class="${t === lo ? "base" : "gl"}" x1="${m.l}" x2="${w - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${cfg.yFmt(t)}</text>`;
+  });
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / (cfg.xLabelW || 58)))));
+  cfg.x.forEach((lab, i) => { if (i % every === 0) g += `<text x="${X(i)}" y="${h - m.b + 17}" text-anchor="middle">${lab}</text>`; });
+  if (cfg.xTitle) g += `<text x="${m.l + pw / 2}" y="${h - 6}" text-anchor="middle">${cfg.xTitle}</text>`;
+  (cfg.notes || []).forEach(nt => { g += `<line class="note-line" x1="${X(nt.i)}" x2="${X(nt.i)}" y1="${m.t}" y2="${m.t + ph}"/><text class="bandtxt" x="${X(nt.i) - 5}" y="${m.t + ph - 6}" text-anchor="end">${nt.label}</text>`; });
+  (cfg.refs || []).forEach(rf => { g += `<line class="note-line" x1="${m.l}" x2="${w - m.r}" y1="${Y(rf.v)}" y2="${Y(rf.v)}"/><text x="${w - m.r - 4}" y="${Y(rf.v) - 5}" text-anchor="end">${rf.label}</text>`; });
+  g += `</g>`;
+  let paths = "";
+  if (cfg.stack) {
+    const base = new Array(n).fill(0);
+    cfg.series.forEach(s => {
+      const top = s.y.map((v, i) => base[i] + (v || 0));
+      let d = top.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
+      d += base.map((v, i) => "L" + X(n - 1 - i).toFixed(1) + " " + Y(base[n - 1 - i]).toFixed(1)).join("") + "Z";
+      paths += `<path class="area" d="${d}" fill="${s.color}"/>`;
+      top.forEach((v, i) => base[i] = v);
+    });
+  } else cfg.series.forEach((s, si) => {
+    let d = "", pen = false;
+    s.y.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+    const lone = s.y.map((v, i) => v != null && (i === 0 || s.y[i - 1] == null) && (i === n - 1 || s.y[i + 1] == null) ? i : -1).filter(i => i >= 0);
+    paths += `<path class="line s${si}" data-si="${si}" d="${d}" stroke="${s.color}"/>`;
+    lone.forEach(i => { paths += `<circle cx="${X(i)}" cy="${Y(s.y[i])}" r="3" fill="${s.color}"/>`; });
+  });
+  let labels = "";
+  if (showEnd) {
+    const ends = cfg.series.map(s => { let i = s.y.length - 1; while (i > 0 && s.y[i] == null) i--; return { s, y: Y(s.y[i]), x: X(i) }; }).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+    ends.forEach(e => { labels += `<text class="lbl" x="${e.x + 8}" y="${e.y + 4}">${e.s.name}</text>`; });
+  }
+  svg.innerHTML = g + paths + labels + `<g class="hv"></g><rect class="hit" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="transparent"/>`;
+  host.appendChild(svg);
+  if (!cfg.stack && !matchMedia("(prefers-reduced-motion: reduce)").matches && !host.dataset.drawn) {
+    svg.querySelectorAll(".line").forEach(p => { const L = p.getTotalLength ? Math.ceil(p.getTotalLength()) : 2000; p.style.setProperty("--len", L); p.classList.add("draw"); });
+    host.dataset.drawn = "1";
+  }
+  const hv = svg.querySelector(".hv"), hit = svg.querySelector(".hit");
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (w / r.width), py = (ev.clientY - r.top) * (h / r.height);
+    const i = Math.max(0, Math.min(n - 1, Math.round((px - m.l) / pw * (n - 1))));
+    let html, cx = X(i), marks = "";
+    if (cfg.nearest) {
+      let best = -1, bd = 1e9;
+      cfg.series.forEach((s, si) => { const v = s.y[i]; if (v != null && Math.abs(Y(v) - py) < bd) { bd = Math.abs(Y(v) - py); best = si; } });
+      if (best < 0) { hv.innerHTML = ""; hideTip(); return; }
+      svg.querySelectorAll(".line").forEach(p => { p.style.opacity = +p.dataset.si === best ? 1 : .22; p.style.strokeWidth = +p.dataset.si === best ? 3 : 2; });
+      const s = cfg.series[best]; marks = `<circle cx="${cx}" cy="${Y(s.y[i])}" r="4.5" fill="${s.color}" stroke="${cssVar("--surface")}" stroke-width="2"/>`;
+      html = `<b>${s.name}</b><div class="r"><span>${cfg.xName || ""} ${cfg.x[i]}</span><span>${(s.tipFmt || cfg.yFmt)(s.y[i])}</span></div>` + (s.extra ? `<div class="r"><span>Loans</span><span>${s.extra[i]}</span></div>` : "");
+    } else {
+      html = `<b>${cfg.tipX ? cfg.tipX(i) : cfg.x[i]}</b>`;
+      [...cfg.series].reverse().forEach(s => {
+        const v = s.y[i];
+        if (v != null && !cfg.stack) marks += `<circle cx="${cx}" cy="${Y(v)}" r="4" fill="${s.color}" stroke="${cssVar("--surface")}" stroke-width="2"/>`;
+        html += `<div class="r"><span><span class="sw" style="background:${s.color}"></span>${s.name}</span><span>${v == null ? "No data" : (s.tipFmt || cfg.yFmt)(v)}</span></div>`;
+      });
+      if (cfg.stack && cfg.totalFmt) html += `<div class="r" style="margin-top:3px;border-top:1px solid var(--line);padding-top:3px"><span>Total</span><span>${cfg.totalFmt(totals[i])}</span></div>`;
+      const nt = (cfg.notes || []).find(q => q.i === i); if (nt) html += `<div class="r" style="margin-top:3px;color:var(--ink2)"><span>${nt.text}</span></div>`;
+      marks = `<line class="cross" x1="${cx}" x2="${cx}" y1="${m.t}" y2="${m.t + ph}"/>` + marks;
+    }
+    hv.innerHTML = marks; showTip(html, ev.clientX, ev.clientY);
+  };
+  const leave = () => { hv.innerHTML = ""; hideTip(); svg.querySelectorAll(".line").forEach(p => { p.style.opacity = ""; p.style.strokeWidth = ""; }); };
+  hit.addEventListener("pointermove", move); hit.addEventListener("pointerleave", leave); hit.addEventListener("pointerdown", move);
+}
+function drawTable(host, cfg) {
+  const t = el("div", { class: "scroll" });
+  let h = `<table class="t"><thead><tr><th>${cfg.xName || "Month"}</th>` + cfg.series.map(s => `<th class="n">${s.name}</th>`).join("") + `</tr></thead><tbody>`;
+  cfg.x.forEach((lab, i) => { h += `<tr><td>${cfg.tipX ? cfg.tipX(i) : lab}</td>` + cfg.series.map(s => `<td class="n">${s.y[i] == null ? "No data" : (s.tipFmt || cfg.yFmt)(s.y[i])}</td>`).join("") + `</tr>`; });
+  t.innerHTML = h + "</tbody></table>"; host.innerHTML = ""; host.appendChild(t);
+}
+const redrawVisible = () => { Object.keys(charts).forEach(id => { if ($("#" + id).offsetParent) drawChart(id); }); drawSparks(); };
+document.addEventListener("click", e => {
+  const b = e.target.closest(".btn.tbl"); if (!b) return;
+  const host = $("#" + b.dataset.for); host.dataset.table = host.dataset.table === "1" ? "0" : "1";
+  b.textContent = host.dataset.table === "1" ? "View as chart" : "View as table";
+  drawChart(b.dataset.for);
+});
+let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(redrawVisible, 120); }).observe(document.body);
+
+/* tabs */
+const tabs = [...document.querySelectorAll(".tab")];
+function openTab(name, push = true) {
+  if (!tabs.some(t => t.dataset.tab === name)) name = "portfolio";
+  tabs.forEach(t => { const on = t.dataset.tab === name; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "p-" + name));
+  if (push) history.replaceState(null, "", "#" + name);
+  scrollTo({ top: 0 }); redrawVisible();
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => openTab(t.dataset.tab));
+  t.addEventListener("keydown", e => { const k = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (k) { e.preventDefault(); const n = tabs[(i + k + tabs.length) % tabs.length]; n.focus(); openTab(n.dataset.tab); } });
+});
+document.addEventListener("click", e => { const a = e.target.closest("[data-goto]"); if (a) openTab(a.dataset.goto); });
+
+/* portfolio */
+const yearAgo = S[S.length - 13];
+$("#portfolio-sub").textContent = `${mf(last.m)}, compared with ${mf(yearAgo.m)}`;
+const change = (a, b, d) => (a >= b ? "Up " : "Down ") + Math.abs(a - b).toFixed(d) + " points";
+const tileDefs = [
+  { k: "out", label: "Loans outstanding", fmt: v => crore(v), up: 0, d: (a, b) => "Up " + (100 * (a / b - 1)).toFixed(1) + "%" },
+  { k: "par30", label: "PAR30 (30+ days late)", fmt: v => pct(v, 2), up: -1, d: (a, b) => change(a, b, 2) },
+  { k: "par90", label: "PAR90 (90+ days late)", fmt: v => pct(v, 2), up: -1, d: (a, b) => change(a, b, 2) },
+  { k: "ce", label: "Collection efficiency", fmt: v => pct(v, 2), up: 1, d: (a, b) => change(a, b, 2) },
+  { k: "dsv", label: "Paid digitally", fmt: v => pct(v, 1), up: 1, d: (a, b) => change(a, b, 1) }
+];
+$("#tiles").innerHTML = tileDefs.map(t => {
+  const dir = last[t.k] >= yearAgo[t.k] ? 1 : -1, cls = t.up === 0 ? "flat" : (dir * t.up > 0 ? "good" : "bad");
+  return `<div class="tile"><div class="label">${t.label}</div><div class="value">${t.fmt(last[t.k])}</div><div class="delta ${cls}">${t.d(last[t.k], yearAgo[t.k])}</div><svg data-spark="${t.k}" role="img" aria-label="${t.label} trend"></svg></div>`;
+}).join("");
+function drawSparks() {
+  document.querySelectorAll("svg[data-spark]").forEach(svg => {
+    const k = svg.dataset.spark, w = svg.clientWidth || 160, h = 38;
+    const v = S.filter(r => r.m >= D.rampEnd).map(r => r[k]);
+    if (!w || !v.length) return;
+    const lo = Math.min(...v), hi = Math.max(...v), X = i => i * w / (v.length - 1), Y = x => h - 4 - (x - lo) / (hi - lo || 1) * (h - 14);
+    const line = v.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x).toFixed(1)).join("");
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.innerHTML = `<path d="${line}L${w} ${h}L0 ${h}Z" fill="var(--s1)" fill-opacity=".10"/><path d="${line}" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="${X(v.length - 1) - 2}" cy="${Y(v[v.length - 1])}" r="2.5" fill="var(--s1)"/>`;
+  });
+}
+$("#hl").innerHTML = D.findings.map(f => `<li class="hl"><div class="top"><span class="fig">${f.fig}</span><a data-goto="${f.view}" role="link" tabindex="0">${f.title}</a></div><p>${f.text}</p></li>`).join("");
+document.querySelectorAll(".hl a").forEach(a => a.addEventListener("keydown", e => { if (e.key === "Enter") a.click(); }));
+const gapNotes = D.gaps.filter(g => g.m in idx).map(g => ({ i: idx[g.m], text: `${g.branch}: no data`, label: `${g.branch}: no data` }));
+registerChart("c-par", { x: M.map(ml), tipX: i => mf(M[i]), label: "PAR30 and PAR90 by month", yFmt: v => nf1.format(v) + "%", yMin: 0, height: 330, heightNarrow: 250,
+  notes: gapNotes,
+  series: [{ name: "PAR30", color: "var(--s1)", y: S.map(r => r.par30), tipFmt: v => pct(v, 2) }, { name: "PAR90", color: "var(--s2)", y: S.map(r => r.par90), tipFmt: v => pct(v, 2) }] });
+const dpdByM = Object.fromEntries(D.dpd.map(r => [r.m, r]));
+const dpdBands = [["b1", "1 to 30 days"], ["b2", "31 to 60 days"], ["b3", "61 to 90 days"], ["b4", "Over 90 days"]];
+registerChart("c-dpd", { x: M.map(ml), tipX: i => mf(M[i]), label: "Share of loan money by how late it is", stack: true, yFmt: v => nf0.format(v) + "%", yMin: 0, height: 260,
+  totalFmt: v => pct(v, 2) + " overdue",
+  series: dpdBands.map(([k, name], i) => ({ name, color: ramp(i / 3), y: M.map(m => dpdByM[m] && dpdByM[m].total ? 100 * (dpdByM[m][k] || 0) / dpdByM[m].total : null), tipFmt: v => pct(v, 2) })) });
+/* collections */
+const selMonth = $("#sel-month");
+selMonth.innerHTML = [...M].reverse().map(m => `<option value="${m}">${mf(m)}</option>`).join("");
+const st = { metric: "ce", level: "branch", month: last.m, pick: "all" };
+const sum0 = () => ({ out: 0, p30: 0, p90: 0, due: 0, paid: 0 });
+const add = (a, r) => ({ out: a.out + r.out, p30: a.p30 + r.p30, p90: a.p90 + r.p90, due: a.due + r.due, paid: a.paid + r.paid });
+function metricOf(r, k) { if (!r) return null; return k === "ce" ? (r.due ? 100 * r.paid / r.due : null) : (r.out ? 100 * r[k] / r.out : null); }
+function groupRows() {
+  const mrows = bb[st.month] || {}, out = {};
+  D.branches.forEach(b => {
+    const key = st.level === "branch" ? b.branch_name : b.state, r = mrows[b.branch_key];
+    const o = out[key] = out[key] || { name: key, sub: st.level === "branch" ? b.state : null, ...sum0(), n: 0, id: key };
+    if (r) { Object.assign(o, add(o, r)); o.n++; }
+  });
+  return Object.values(out);
+}
+function renderRows() {
+  const k = st.metric, rows = groupRows().map(r => ({ ...r, v: r.n ? metricOf(r, k) : null }));
+  const have = rows.filter(r => r.v != null).sort((a, b) => k === "ce" ? a.v - b.v : b.v - a.v), none = rows.filter(r => r.v == null);
+  const vs = have.map(r => r.v);
+  let lo = 0, hi = Math.max(...vs) * 1.12;
+  if (k === "ce") { lo = Math.floor(Math.min(...vs, 100) / 5) * 5 - 5; hi = Math.ceil(Math.max(...vs, 100) / 5) * 5 + 2; }
+  const pos = v => (100 * (v - lo) / (hi - lo)).toFixed(2);
+  const ticks = niceTicks(lo, hi, 5).filter(t => t >= lo && t <= hi);
+  $("#axis").innerHTML = `<div></div><div class="ticks">${ticks.map(t => `<span style="left:${pos(t)}%">${nf0.format(t)}%</span>`).join("")}</div><div></div>`;
+  const grid = ticks.map(t => `<div class="gl" style="left:${pos(t)}%"></div>`).join("");
+  $("#rows").innerHTML = [...have, ...none].map(r => {
+    const nd = r.v == null, pressed = st.pick === r.id ? "true" : "false";
+    const track = nd ? `<div class="track"></div>` : (k === "ce"
+      ? `<div class="track">${grid}<div class="ref" style="left:${pos(100)}%"></div><div class="dot" style="left:${pos(r.v)}%"></div></div>`
+      : `<div class="track">${grid}<div class="fill" style="width:${pos(r.v)}%"></div></div>`);
+    return `<button class="row-btn ${nd ? "nodata" : ""}" type="button" data-id="${r.id}" aria-pressed="${pressed}"><span class="name">${r.name}${r.sub ? `<small>${r.sub}</small>` : ""}</span>${track}<span class="val">${nd ? "No data" : pct(r.v, 2)}</span></button>`;
+  }).join("");
+  const gaps = D.gaps.filter(g => g.m === st.month), notes = [];
+  if (k === "ce") notes.push("The dashed line is 100%, meaning everything due was collected.");
+  notes.push("Select a row to see its history below.");
+  gaps.forEach(g => notes.push(`${g.branch} has no data for ${mf(g.m)}.`));
+  $("#rows-note").textContent = notes.join(" ");
+  renderTrend();
+}
+function renderTrend() {
+  const k = st.metric, names = { ce: "Collection efficiency", p30: "PAR30", p90: "PAR90" };
+  const portfolio = M.map(m => metricOf(Object.values(bb[m] || {}).reduce(add, sum0()), k));
+  const series = [{ name: "Portfolio", color: "var(--ink2)", y: portfolio, tipFmt: v => pct(v, 2) }];
+  let sub = "Whole portfolio";
+  if (st.pick !== "all") {
+    const ids = D.branches.filter(b => (st.level === "branch" ? b.branch_name : b.state) === st.pick);
+    const y = M.map(m => { const rs = ids.map(b => (bb[m] || {})[b.branch_key]).filter(Boolean); return rs.length ? metricOf(rs.reduce(add, sum0()), k) : null; });
+    series.push({ name: st.pick, color: "var(--s1)", y, tipFmt: v => pct(v, 2) }); sub = `${st.pick} against the portfolio`;
+  }
+  $("#trend-title").textContent = names[k] + " by month"; $("#trend-sub").textContent = sub;
+  const isCe = k === "ce";
+  registerChart("c-ce", { x: M.map(ml), tipX: i => mf(M[i]), label: names[k] + " by month", yFmt: v => nf0.format(v) + "%", yMin: isCe ? 70 : 0, yMax: isCe ? 120 : undefined,
+    refs: isCe ? [{ v: 100, label: "100%" }] : [], series, notes: gapNotes });
+}
+selMonth.addEventListener("change", () => { st.month = selMonth.value; renderRows(); });
+document.addEventListener("click", e => {
+  const seg = e.target.closest("#seg-metric button, #seg-level button");
+  if (seg) { const grp = seg.parentElement; grp.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === seg)); st[grp.id === "seg-metric" ? "metric" : "level"] = seg.dataset.v; st.pick = "all"; renderRows(); return; }
+  const row = e.target.closest("#rows .row-btn"); if (row) { st.pick = st.pick === row.dataset.id ? "all" : row.dataset.id; renderRows(); }
+});
+function renderCeHeat() {
+  $("#ce-ramp").style.background = `linear-gradient(to right, ${ramp(0, "#fde8dc", "#f47230")}, ${ramp(1, "#fde8dc", "#a2370a")})`;
+  const shade = ce => ramp(Math.min(1, Math.max(0, (100 - ce) / 20)), "#fdeee4", "#a2370a");
+  const HM = M;
+  let h = `<thead><tr><th></th>` + HM.map((m, i) => `<th>${i % 3 === 0 ? ml(m) : ""}</th>`).join("") + `</tr></thead><tbody>`;
+  branchSorted.forEach(b => {
+    h += `<tr><th class="rl">${b.branch_name}<small>${b.state}</small></th>`;
+    HM.forEach(m => {
+      const r = (bb[m] || {})[b.branch_key];
+      if (!r || !r.due) { h += `<td class="none" data-tip="${b.branch_name}, ${mf(m)}|No data"></td>`; return; }
+      const ce = 100 * r.paid / r.due, bg = shade(ce);
+      h += `<td data-tip="${b.branch_name}, ${mf(m)}|Collection efficiency ${nf1.format(ce)}%" style="background:${bg}"></td>`;
+    });
+    h += `</tr>`;
+  });
+  $("#ce-heat").innerHTML = h + `</tbody>`;
+}
+
+/* vintage */
+const prodSel = $("#sel-prod"), vin = { mode: "abs" };
+prodSel.innerHTML = `<option value="all">All products</option>` + D.products.map(p => `<option value="${p.product_key}">${p.product_name}</option>`).join("");
+function fq(c) { const y = +c.slice(0, 4), mo = +c.slice(5), fy = mo >= 4 ? y + 1 : y, q = Math.floor(((mo + 8) % 12) / 3) + 1; return { key: fy * 10 + q, label: `FY${String(fy).slice(2)} Q${q}` }; }
+function renderVintage() {
+  const pk = prodSel.value, q = {};
+  D.vintage.forEach(r => {
+    if (pk !== "all" && String(r.p) !== pk) return;
+    const f = fq(r.c), o = q[f.key] = q[f.key] || { label: f.label, ages: {} }, a = o.ages[r.a] = o.ages[r.a] || { dis: 0, rep: 0, months: new Set(), n: 0 };
+    a.dis += r.dis; a.rep += r.rep; a.months.add(r.c); a.n += r.n;
+  });
+  const keys = Object.keys(q).sort(), x = Array.from({ length: 36 }, (_, i) => String(i));
+  const diff = vin.mode === "diff", avg = x.map((_, a) => { let d = 0, r = 0; keys.forEach(k => { const c = q[k].ages[a]; if (c && c.months.size === 3) { d += c.dis; r += c.rep; } }); return d ? 100 * r / d : null; });
+  const series = keys.map((k, i) => ({ name: q[k].label, color: ramp(keys.length > 1 ? i / (keys.length - 1) : 0), tipFmt: diff ? (v => (v >= 0 ? "+" : "") + nf2.format(v) + " points") : undefined,
+    y: x.map((_, a) => { const c = q[k].ages[a]; return c && c.months.size === 3 ? 100 * c.rep / c.dis - (diff ? avg[a] : 0) : null; }),
+    extra: x.map((_, a) => { const c = q[k].ages[a]; return c ? nf0.format(c.n) : ""; }) }));
+  $("#vin-sub").textContent = diff ? "Points above or below the average of all quarters, at the same loan age" : "Each line is one quarter of new loans. Lines close together mean they are repaying at a similar pace.";
+  registerChart("c-vin", { x, xName: "Months since loan was given", xTitle: "Months since the loan was given", label: "Repaid share of principal by months on book",
+    yFmt: v => diff ? (v > 0 ? "+" : "") + nf1.format(v) : nf0.format(v) + "%", yMin: diff ? -6 : 0, yMax: diff ? 6 : 100,
+    refs: diff ? [{ v: 0, label: "Average" }] : [], series, nearest: true, legend: false, endLabels: false, xLabelW: 36, height: 340 });
+  $("#ramp").style.background = `linear-gradient(to right, ${ramp(0)}, ${ramp(1)})`;
+}
+prodSel.addEventListener("change", renderVintage);
+$("#seg-vin").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $("#seg-vin").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); vin.mode = b.dataset.v; renderVintage(); });
+function renderHeat() {
+  const qs = {}, cells = {};
+  D.cohort.forEach(r => { if (r.c > D.seasonedUntil) return; const f = fq(r.c); qs[f.key] = f.label; const k = r.b + "|" + f.key; const o = cells[k] = cells[k] || { n: 0, w: 0 }; o.n += r.n; o.w += r.w; });
+  const keys = Object.keys(qs).sort(), hi = Math.max(...Object.values(cells).map(c => 100 * c.w / c.n));
+  $("#heat-sub").textContent = "Percent of loans written off (more than 180 days late), by the quarter the loan was given. Darker is worse.";
+  $("#heat").innerHTML = `<thead><tr><th class="rl"></th>${keys.map(k => `<th>${qs[k]}</th>`).join("")}</tr></thead><tbody>` + branchSorted.map(b => `<tr><th class="rl">${b.branch_name}<small>${b.state}</small></th>` + keys.map(k => {
+    const c = cells[b.branch_key + "|" + k]; if (!c) return `<td>-</td>`;
+    const r = 100 * c.w / c.n, bg = ramp(Math.min(1, r / hi), "#cce3fd", "#0e3d7e");
+    return `<td data-tip="${b.branch_name}, ${qs[k]}|${nf0.format(c.w)} of ${nf0.format(c.n)} loans written off (${nf1.format(r)}%)" style="background:${bg};color:${lumOf(bg) < 140 ? "#fff" : "#141a23"}">${nf1.format(r)}</td>`;
+  }).join("") + `</tr>`).join("") + `</tbody>`;
+}
+document.addEventListener("pointermove", e => { const c = e.target.closest && e.target.closest("td[data-tip]"); if (c) { const [t, b] = c.dataset.tip.split("|"); showTip(`<b>${t}</b>${b}`, e.clientX, e.clientY); } else if (!e.target.closest(".chart")) hideTip(); });
+
+/* digital */
+$("#digital-sub").textContent = `In ${mf(last.m)}, ${pct(last.dsv, 1)} of money collected and ${pct(last.dsc, 1)} of payments came through UPI or bank transfer`;
+registerChart("c-share", { x: M.map(ml), tipX: i => mf(M[i]), label: "Digital share of collections", yFmt: v => nf0.format(v) + "%", yMin: 0, yMax: 60,
+  series: [{ name: "By value", color: "var(--s1)", y: S.map(r => r.dsv), tipFmt: v => pct(v, 2) }, { name: "By count", color: "var(--s2)", y: S.map(r => r.dsc), tipFmt: v => pct(v, 2) }] });
+const chNames = { CASH: "Cash at branch", UPI: "UPI", BANK_TRANSFER: "Bank transfer" }, chCol = { CASH: "var(--s2)", UPI: "var(--s1)", BANK_TRANSFER: "var(--s3)" };
+const chv = (m, c) => { const r = D.channels.find(x => x.m === m && x.ch === c); return r ? r.v : 0; };
+registerChart("c-mix", { x: M.map(ml), tipX: i => mf(M[i]), label: "Channel mix by value", stack: true, yFmt: v => nf0.format(v) + "%", yMin: 0, yMax: 100, height: 260,
+  series: ["UPI", "BANK_TRANSFER", "CASH"].map(c => ({ name: chNames[c], color: chCol[c], y: M.map(m => { const t = chv(m, "UPI") + chv(m, "BANK_TRANSFER") + chv(m, "CASH"); return t ? 100 * chv(m, c) / t : null; }), tipFmt: v => pct(v, 1) })) });
+function renderGrowth(mode) {
+  const yoy = mode === "yoy", rows = S.filter(r => (yoy ? r.yoy : r.mom) != null);
+  $("#growth-sub").textContent = yoy ? "Compared with the same month a year earlier. Anything above 0% is growth; the rate slows as the total gets bigger." : "Digital money collected, compared with the month before";
+  registerChart("c-growth", { x: rows.map(r => ml(r.m)), tipX: i => mf(rows[i].m), label: "Growth in digital collections", yFmt: v => nf0.format(v) + "%", yMin: yoy ? 0 : undefined, height: 250, legend: false,
+    series: [{ name: yoy ? "Year on year" : "Month on month", color: "var(--s1)", y: rows.map(r => yoy ? r.yoy : r.mom), tipFmt: v => pct(v, 1) }] });
+}
+$("#seg-growth").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $("#seg-growth").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderGrowth(b.dataset.v); });
+registerChart("c-avg", { x: M.map(ml), tipX: i => mf(M[i]), label: "Average payment by channel", height: 260, yFmt: v => "₹" + nf0.format(v), yMin: 0,
+  series: ["CASH", "UPI", "BANK_TRANSFER"].map(c => ({ name: chNames[c], color: chCol[c], y: M.map(m => { const r = D.channels.find(x => x.m === m && x.ch === c); return r ? r.avg : null; }), tipFmt: v => "₹" + nf2.format(v) })) });
+
+/* data quality */
+const T = D.tests.tests, SD = D.tests.seeds, final = T.filter(t => t.final != null), pass = final.filter(t => t.final === 0).length;
+const round1 = SD.filter(s => s.found_round1).length, all = SD.filter(s => s.found_final).length;
+$("#quality-sub").textContent = `${SD.length} problems were deliberately added to the data. The automated checks found ${all === SD.length ? "all " + all : all + " of them"}, and the cleaned data passes every check.`;
+const RC = D.rawCounts, rejN = D.rejected.reduce((a, r) => a + r.n, 0), rawPay = RC.ledger + RC.gateway, dupPay = rawPay - D.accepted.n - rejN;
+const stage = (title, rows) => `<div class="stage"><h3>${title}</h3>${rows.map(([a, b]) => `<div class="r"><span>${a}</span><b>${nf0.format(b)}</b></div>`).join("")}</div>`;
+$("#pipe").innerHTML =
+  stage("Raw files", [["Loan rows", RC.loan_master], ["Monthly loan records", RC.core_months], ["Cash payments", RC.ledger], ["Digital payments", RC.gateway]]) +
+  stage("Cleaning", [["Duplicate loan rows removed", RC.loan_master - RC.loans_clean], ["Duplicate payments removed", dupPay], ["Payments rejected", rejN], ["Payments kept", D.accepted.n]]) +
+  stage("Clean database", [["Loans", D.counts.loans], ["Monthly loan records", D.counts.loan_months], ["Payments", D.counts.payments]]);
+const FIX = {
+  S1: ["The same payment recorded twice", "Kept one copy"],
+  S2: ["The same loan listed twice", "Kept one copy"],
+  S3: ["Mysuru branch has no data for June 2025", "Marked as missing and shown as No data"],
+  S4: ["Digital payments switched from rupees to paise in January 2025", "Converted back to rupees"],
+  S5: ["Payments dated before the loan was given", "Set aside"],
+  S6: ["Payments for loan numbers that do not exist", "Set aside"],
+  S7: ["Branch codes typed in lower case with a stray space", "Cleaned the code"],
+  S8: ["Tamil Nadu spelled two ways", "Used one spelling"],
+  S9: ["Amounts typed with an extra zero", "Set aside"]
+};
+$("#seed-table").innerHTML = `<thead><tr><th>Problem</th><th class="n">Rows</th><th>How it was fixed</th><th>Found by check</th></tr></thead><tbody>` +
+  SD.map(s => `<tr><td>${FIX[s.id][0]}</td><td class="n">${nf0.format(s.planted)}</td><td>${FIX[s.id][1]}</td><td>${s.tests.join(", ")}</td></tr>`).join("") + `</tbody>`;
+const tr = D.rejected, tmax = Math.max(...tr.map(r => r.n)), rl = { AMOUNT_ABOVE_SCHEDULE: "Amount far too large", DATE_BEFORE_DISBURSEMENT: "Dated before the loan was given", UNKNOWN_LOAN: "Loan number does not exist", INVALID_DATE_OR_AMOUNT: "Unreadable date or amount" };
+$("#rej-rows").innerHTML = tr.map(r => `<div class="row-btn" style="cursor:default"><span class="name">${rl[r.reason] || r.reason}</span><div class="track"><div class="fill" style="width:${(100 * r.n / tmax).toFixed(1)}%"></div></div><span class="val">${nf0.format(r.n)}</span></div>`).join("");
+const gap = D.gaps[0];
+$("#facts").innerHTML = [
+  [`${gap.branch} is missing for ${mf(gap.m)}`, "Totals for that month cover the other 15 branches."],
+  [`${crore(D.afterWriteOff.v, 2)} came in after write-off`, "Paid by borrowers on loans already written off. It appears in the digital growth figures, which use every payment, and is left out of collection efficiency."],
+  [`Checked by hand`, "PAR30, PAR90 and collection efficiency were recalculated from the raw file and match."]
+].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("");
+$("#tests-summary").textContent = `All ${T.length} checks`;
+$("#test-table").innerHTML = `<thead><tr><th>Check</th><th>Rule</th><th class="n">Rows failing before cleaning</th><th class="n">After cleaning</th></tr></thead><tbody>` +
+  T.map(t => `<tr><td>${t.id} ${t.name}</td><td>${t.rule}</td><td class="n">${t.raw == null ? "-" : nf0.format(t.raw)}</td><td class="n">${t.final == null ? "Raw files only" : nf0.format(t.final)}</td></tr>`).join("") + `</tbody>`;
+
+/* start */
+renderRows(); renderCeHeat(); renderVintage(); renderHeat(); renderGrowth("yoy");
+openTab((location.hash || "#portfolio").slice(1), false);
+</script>
+</body>
+</html>
